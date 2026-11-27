@@ -213,6 +213,8 @@ final class InlineCaptureSession: NSObject {
             }
         case .autoRedact:
             autoRedact()
+        case .copyText:
+            copyText()
         case .undo:
             canvas.endTextEditing()
             canvas.performUndo()
@@ -257,6 +259,34 @@ final class InlineCaptureSession: NSObject {
                     Toast.show(message: rects.isEmpty ? "No matches found. Review manually."
                                                       : "Redacted \(rects.count) matches. Review before sharing.",
                                style: .info)
+                }
+            }
+        }
+    }
+
+    private func copyText() {
+        guard !isScanning, let image = renderSelection() else { return }
+        isScanning = true
+        Toast.show(message: "Reading text…")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // Correction on: the point is readable prose, unlike auto-redact which hunts raw tokens.
+            let result = Result { try TextRecognizer.lines(in: image, languageCorrection: true) }
+            DispatchQueue.main.async {
+                guard let self, !self.finished else { return }
+                self.isScanning = false
+                switch result {
+                case .failure:
+                    Toast.show(message: "Text recognition failed", style: .error)
+                case .success(let lines) where lines.isEmpty:
+                    Toast.show(message: "No text found", style: .info)
+                case .success(let lines):
+                    let text = lines.compactMap(\.candidates.first).joined(separator: "\n")
+                    guard Clipboard.write([text as NSString]) else {
+                        Toast.show(message: "Copy failed", style: .error)
+                        return
+                    }
+                    self.finish()
+                    Toast.show(message: lines.count == 1 ? "Copied 1 line of text" : "Copied \(lines.count) lines of text")
                 }
             }
         }
