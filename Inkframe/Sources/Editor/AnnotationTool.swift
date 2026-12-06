@@ -172,18 +172,30 @@ class Annotation {
 
     private func drawFreehand(in context: CGContext) {
         guard points.count >= 2 else { return }
+        if isFilled, points.count >= 3 {
+            let shape = CGMutablePath()
+            shape.addPath(freehandPath())
+            shape.closeSubpath()
+            context.addPath(shape)
+            context.setFillColor(color.withAlphaComponent(0.3).cgColor)
+            context.fillPath()
+            context.addPath(shape)
+        } else {
+            context.addPath(freehandPath())
+        }
+        context.strokePath()
+    }
 
+    private func freehandPath() -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first else { return path }
+        path.move(to: first)
         if points.count <= 3 {
-            context.move(to: points[0])
-            for i in 1..<points.count {
-                context.addLine(to: points[i])
-            }
-            context.strokePath()
-            return
+            for point in points.dropFirst() { path.addLine(to: point) }
+            return path
         }
 
         // Smooth Catmull-Rom spline for natural pencil feel
-        context.move(to: points[0])
         for i in 0..<points.count - 1 {
             let p0 = points[max(0, i - 1)]
             let p1 = points[i]
@@ -198,9 +210,9 @@ class Annotation {
                 x: p2.x - (p3.x - p1.x) / 6,
                 y: p2.y - (p3.y - p1.y) / 6
             )
-            context.addCurve(to: p2, control1: cp1, control2: cp2)
+            path.addCurve(to: p2, control1: cp1, control2: cp2)
         }
-        context.strokePath()
+        return path
     }
 
     private func drawHighlight(in context: CGContext) {
@@ -293,6 +305,8 @@ class Annotation {
             let circleRect = NSRect(x: rect.origin.x - size/2, y: rect.origin.y - size/2, width: size, height: size)
             return circleRect.contains(point)
         case .freehand:
+            // A filled shape is grabbed anywhere inside, like a filled rectangle.
+            if isFilled, points.count >= 3, freehandPath().contains(point) { return true }
             for p in points {
                 if hypot(p.x - point.x, p.y - point.y) < 8 { return true }
             }

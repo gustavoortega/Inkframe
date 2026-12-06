@@ -22,6 +22,7 @@ final class InlineToolbar: NSView {
 
     private let items: [Item] = [
         Item(action: .tool(.freehand, filled: false), symbol: "pencil", tip: "Pencil"),
+        Item(action: .tool(.freehand, filled: true), symbol: "lasso", tip: "Filled shape"),
         Item(action: .tool(.line, filled: false), symbol: "line.diagonal", tip: "Line"),
         Item(action: .tool(.arrow, filled: false), symbol: "arrow.down.left", tip: "Arrow"),
         Item(action: .tool(.rectangle, filled: false), symbol: "rectangle", tip: "Rectangle"),
